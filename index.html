@@ -1,0 +1,378 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>值班排班表</title>
+<style>
+:root{--ink:#193b41;--muted:#50686b;--accent:#086c60;--line:#d9e3df;--day:#d7eee2;--night:#e0e6f5;--leave:#ffd0a2}*{box-sizing:border-box}body{margin:0;background:#f5f7f4;color:var(--ink);font:15px/1.5 "DM Sans","Microsoft JhengHei",system-ui,sans-serif}main{max-width:1540px;margin:auto;padding:34px clamp(16px,3vw,50px) 54px}header,.bar,.title,.actions,.legend,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.title,.bar{justify-content:space-between}h1{font-size:clamp(26px,3vw,38px);line-height:1.2;margin:0;letter-spacing:.02em}h2{font-size:20px;margin:0}p{margin:6px 0;color:var(--muted)}button,input{font:inherit;color:inherit}button,input[type=month]{border:1px solid #abbfb8;border-radius:7px;background:white;padding:8px 13px;font-weight:600}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #1c8d7f;outline-offset:2px}button:disabled{opacity:.55;cursor:default}.mainbtn,button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}.bar{margin:26px 0 12px;padding:16px 0;border-block:1px solid var(--line)}.status{min-height:26px;margin:0 0 12px}.status.error{color:#9a3625}.panel{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 22px}.title{padding:17px 20px}.legend{font-size:13px;gap:12px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--c);border:1px solid #0001}.scroll{overflow:auto}table{width:100%;border-collapse:separate;border-spacing:0;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}.roster{min-width:1030px;table-layout:fixed}.roster th:first-child{width:86px}th,td{padding:7px;border-block-start:1px solid var(--line)}thead th{background:#edf3ef;font-weight:600}thead small{display:block;font-size:10px;color:var(--muted);font-weight:400}.roster td{padding:0;height:40px;border-left:1px solid #e7eeea}.roster tbody th,.roster tfoot th,.roster thead th:first-child{position:sticky;left:0;background:#f5f8f5;z-index:1;font-size:14px}.weekend{background:#deebe4}.s1{background:var(--day);color:#21543d}.s2{background:var(--night);color:#394e7a}.lv{background:var(--leave);color:#764215}.roster td button{width:100%;height:39px;border:0;border-radius:0;background:transparent;padding:0}.roster td button:hover{box-shadow:inset 0 0 0 2px var(--accent)}.editing td button:empty:hover:after{content:"＋";opacity:.55}tfoot{font-size:12px;color:var(--muted)}tfoot th,tfoot td{background:#f7f9f6}.stats{min-width:680px}.stats thead th{font-size:13px}.stats tbody th{font-size:14px}.flag{background:#ffebc9;color:#774d14}.foot{padding:10px 20px;font-size:13px;border-block-start:1px solid var(--line);margin:0}.swing{font-weight:650}.actions{gap:8px}@media(max-width:650px){main{padding-top:22px}.bar{align-items:flex-start}.title{padding:14px}.controls,.actions{gap:6px}button,input[type=month]{font-size:14px;padding:7px 10px}}
+dialog{width:min(405px,90vw);border:1px solid var(--line);border-radius:12px;padding:24px;color:var(--ink)}dialog::backdrop{background:#17353b66}dialog label{display:grid;gap:4px;margin:14px 0}dialog select{padding:8px;font:inherit;border:1px solid #abbfb8;border-radius:6px}dialog .actions{margin-top:18px}
+#historyDialog{width:min(570px,95vw);max-height:90vh;color-scheme:light;background:#fff;color:#17353d;border:1px solid #9caeb2;box-shadow:0 12px 42px #26404a29}
+#historyDialog::backdrop{background:rgba(230,240,245,.62)}
+#historyDialog p{color:#354e57}
+#historyTable thead th{background:#dfedf3;color:#163b49}
+#historyTable tbody tr:nth-child(even){background:#f4f8fa}
+#historyTable select,#historyTable input{background:#fff;color:#15343f;border:1px solid #788e97;border-radius:6px}
+#historyTable input:disabled{background:#edf2f4;color:#485e66;opacity:1}
+#historyTable select:focus-visible,#historyTable input:focus-visible{outline:3px solid #007263;outline-offset:1px}
+#historyTable select{width:100%;min-width:110px}#historyTable input{width:4em;padding:6px}#historyTable td{padding:4px}
+</style><main><header><div><h1>值班排班表</h1><p>8 位同仁 · 每天日班 2 人、夜班 2 人</p></div><button id="csv">匯出 CSV</button></header>
+<section class="bar"><div class="controls"><label for="month">排班月份</label><input type="month" id="month" min="1900-01" max="9999-12"></div><div class="actions"><button id="history">上月底紀錄</button><button id="paint" aria-pressed="false">編輯畫假</button><button id="run" class="mainbtn">自動排班</button><button id="rerun" hidden>重排一次</button></div></section>
+<p id="status" class="status" role="status"></p>
+<section class="panel"><div class="title"><h2 id="gridTitle"></h2><div class="legend"><span style="--c:var(--day)">日班</span><span style="--c:var(--night)">夜班</span><span style="--c:var(--leave)">畫假</span><span style="--c:white" id="restLegend">未排班</span></div></div><div class="scroll"><table class="roster" id="roster" aria-labelledby="gridTitle"></table></div></section>
+<section class="panel"><div class="title"><h2>個人班數與換班</h2></div><div class="scroll"><table id="stats" class="stats" aria-label="個人班數與換班"></table></div><p class="foot">換班次數包含上月最後一班接到本月的換班。「隔天換班」指連續兩天上不同班別。換日夜班時盡量休滿兩天。連班含上月底已知的連續出勤天數；「只上一天」指一段出勤只有一天。「只休一天」指兩次出勤之間只有一天休假，包含畫假。</p></section></main>
+<dialog id="historyDialog" aria-labelledby="historyTitle"><form id="historyForm">
+<h2 id="historyTitle">上月底紀錄</h2><p id="historyNote"></p>
+<div class="scroll"><table id="historyTable"><thead><tr><th>人員</th><th>月底狀態</th><th>天數</th></tr></thead><tbody></tbody></table></div>
+<p>連上填截至月底的連續出勤天數；已休填最後一班之後連休幾天。選「自動」可恢復帶入。</p>
+<div class="actions"><button class="mainbtn">套用紀錄</button><button type="button" id="cancelHistory">取消</button></div>
+</form></dialog>
+<dialog id="pairDialog" aria-labelledby="pairTitle"><form id="pairForm">
+<h2 id="pairTitle"></h2><p>選擇本月不能同班的兩人。同一天可分別排日班與夜班。</p>
+<label>第一位<select id="firstPerson" required></select></label><label>第二位<select id="secondPerson" required></select></label>
+<div class="actions"><button type="submit" class="mainbtn">套用</button><button type="button" id="clearPair">解除限制</button><button type="button" id="closePair">取消</button></div>
+</form></dialog>
+<script>
+
+function counts(row, leave, prior=null) {
+  let day=0, night=0, run=prior?.run||0, longest=0, switches=0, direct=0, eve=0, last=prior?.shift||0, blocks=0, excess=0;
+  let sixDayRuns=0, singleDays=0, oneRest=0, singleRestDays=0;
+  let rest=prior?.rest||0;
+  for(let d=0; d<row.length; d++){
+    const shift=row[d];
+    if (!shift) {run=0; rest++; continue;}
+    if (!run) blocks++;
+    run++;
+    longest=Math.max(longest,run);
+    if(run===6) sixDayRuns++;
+    if(run===1 && !row[d+1]) singleDays++;
+    if(run>6) excess++;
+    if(shift===1) day++; else night++;
+    if(last && rest===1) singleRestDays++;
+    if(last && shift!==last) {
+      switches++;
+      if(rest===0) direct++;
+      else if(rest===1) oneRest++;
+    }
+    if(shift===2 && leave[d+1]) eve++;
+    last=shift;rest=0;
+  }
+  return {day,night,total:day+night,longest,switches,direct,eve,blocks,excess,sixDayRuns,singleDays,oneRest,singleRestDays};
+}
+function canStart(shift,prior){
+  return !shift || !prior?.run || (prior.run<6 && shift===prior.shift);
+}
+function valid(grid,leave,pair=null,carry=[]) {
+  if(!grid || grid.length!==leave.length) return false;
+  if(grid.some((row,p)=>row.length!==leave[p].length || row.some((v,d)=>![0,1,2].includes(v)||(v && leave[p][d])) || !canStart(row[0],carry[p]) || counts(row,leave[p],carry[p]).longest>6))return false;
+  if(pair && grid[pair[0]].some((v,d)=>v && v===grid[pair[1]][d]))return false;
+  return leave[0].every((_,d)=>[1,2].every(v=>grid.filter(row=>row[d]===v).length===2));
+}
+function schedule(leave,seed,pair=null,carry=[],reroll=false) {
+  const days=leave[0].length, people=leave.length, rand=n=>Math.floor(Math.random()*n);
+  const eligible=Array.from({length:days},(_,d)=>leave.map((r,p)=>r[d]?-1:p).filter(p=>p>=0));
+  const shortage=eligible.findIndex(a=>a.length<4);
+  if(shortage>=0)throw Error((shortage+1)+' 日只有 '+eligible[shortage].length+' 人可排，每天日、夜班合計需要 4 人。');
+  const starts=[];
+  if(carry.some(prior=>prior?.run)){
+    const pool=eligible[0];
+    for(const a of pool)for(const b of pool){
+      if(a>=b || !canStart(1,carry[a]) || !canStart(1,carry[b]))continue;
+      for(const c of pool)for(const e of pool){
+        if(c>=e || c===a || c===b || e===a || e===b || !canStart(2,carry[c]) || !canStart(2,carry[e]))continue;
+        const start=Array(people).fill(0);
+        start[a]=start[b]=1;start[c]=start[e]=2;
+        if(!pair || !start[pair[0]] || start[pair[0]]!==start[pair[1]])starts.push(start);
+      }
+    }
+    if(!starts.length)throw Error('依上月底紀錄、畫假與本月設定，1 日無法排滿日班與夜班各 2 人。請核對上月底紀錄與 1 日畫假。');
+  }
+  const total=days*4/people, perShift=total/2;
+  const outside=(v,mean)=>Math.max(0,Math.floor(mean)-v,v-Math.ceil(mean));
+  const cost=(a,p)=>{
+    const s=counts(a,leave[p],carry[p]);
+    return 500*s.excess + 25*outside(s.total,total)**2 + 12*(outside(s.day,perShift)**2+outside(s.night,perShift)**2) +
+      14*s.eve + 12*Math.max(0,s.switches-1) + 22*s.direct + 13*s.oneRest + 19*s.sixDayRuns + 15*s.singleDays + 15*s.singleRestDays + 0.35*s.blocks;
+  };
+  const copy=g=>g.map(r=>r.slice());
+  let best=null,bestCost=Infinity;
+  const save=(g,score)=>{
+    if(score>=bestCost || !valid(g,leave,pair,carry))return;
+    if(reroll && seed && g.every((row,p)=>row.every((v,d)=>v===seed[p][d])))return;
+    bestCost=score;best=copy(g);
+  };
+  if(!reroll && valid(seed,leave,pair,carry))save(seed,seed.reduce((a,r,p)=>a+cost(r,p),0));
+  const until=Date.now()+3200;
+  let attempt=0;
+  while(Date.now()<until) {
+    let grid=Array.from({length:people},()=>Array(days).fill(0));
+    if(best && attempt%3!==2)grid=copy(best);
+    else {
+      // Split each half-month into four stretches. Alternate the working pairs
+      // and exchange their day/night duties for the second half.
+      const order=Array.from({length:people},(_,p)=>p);
+      for(let i=people-1;i>0;i--){
+        const j=rand(i+1);
+        [order[i],order[j]]=[order[j],order[i]];
+      }
+      const firstHalf=Math.ceil(days/2);
+      let d=0;
+      for(const half of [0,1]){
+        const length=half===0 ? firstHalf : days-firstHalf;
+        const firstTeam=half===0 ? Math.floor(length/2) : Math.ceil(length/2);
+        const secondTeam=length-firstTeam;
+        const stretches=[Math.floor(firstTeam/2),Math.floor(secondTeam/2),Math.ceil(firstTeam/2),Math.ceil(secondTeam/2)];
+        for(const [i,stretch] of stretches.entries()){
+          const team=order.slice((i%2)*4,(i%2)*4+4);
+          for(let n=0;n<stretch;n++,d++){
+            const reserves=eligible[d].filter(p=>!team.includes(p));
+            team.forEach((person,index)=>{
+              if(leave[person][d])person=reserves.splice(rand(reserves.length),1)[0];
+              grid[person][d]=1+((Number(index>=2)+half)%2);
+            });
+            if(pair){
+              const [a,b]=pair,shift=grid[a][d];
+              if(shift && shift===grid[b][d]){
+                const partner=eligible[d].find(p=>grid[p][d]===3-shift);
+                grid[b][d]=3-shift;
+                grid[partner][d]=shift;
+              }
+            }
+          }
+        }
+      }
+      if(starts.length){
+        const start=starts[rand(starts.length)];
+        start.forEach((v,p)=>{grid[p][0]=v;});
+      }
+    }
+    attempt++;
+    const scores=grid.map(cost); let sum=scores.reduce((a,b)=>a+b,0);
+    save(grid,sum);
+    for(let k=0;k<55000;k++){
+      if(k%1024===0 && Date.now()>until)break;
+      const d=rand(days), can=eligible[d], a=can[rand(can.length)], b=can[rand(can.length)];
+      if(a===b)continue;
+      if(d===0 && (!canStart(grid[b][0],carry[a]) || !canStart(grid[a][0],carry[b])))continue;
+      const ar=grid[a],br=grid[b];
+      const end=Math.min(days,d+1+(Math.random()<0.25 ? 1+rand(3) : 0));
+      let changed=false,allowed=true;
+      for(let j=d;j<end;j++){
+        if(ar[j]===br[j])continue;
+        changed=true;
+        if(pair){
+          const next=p=>p===a?br[j]:p===b?ar[j]:grid[p][j];
+          const shift=next(pair[0]);
+          if(shift && shift===next(pair[1])){allowed=false;break;}
+        }
+        if((ar[j] && leave[b][j]) || (br[j] && leave[a][j])){allowed=false;break;}
+      }
+      if(!changed || !allowed)continue;
+      for(let j=d;j<end;j++)[ar[j],br[j]]=[br[j],ar[j]];
+      const ca=cost(ar,a),cb=cost(br,b),delta=ca+cb-scores[a]-scores[b];
+      const temp=12*Math.exp(-5*k/55000);
+      if(delta<=0 || Math.random()<Math.exp(-delta/temp)){
+        scores[a]=ca;scores[b]=cb;sum+=delta;
+        if(sum<bestCost)save(grid,sum);
+      }else{for(let j=d;j<end;j++)[ar[j],br[j]]=[br[j],ar[j]];}
+    }
+  }
+  if(!best && reroll)throw Error('這次未找到另一份符合條件的班表，已保留原班表。');
+  if(!best)throw Error('這次未找到符合畫假、每日人力及最多連上六天的班表。可以再試排一次，或檢查人力與畫假是否衝突。');
+  return best;
+}
+
+const $=id=>document.getElementById(id);
+const names=["ike", "wilson", "jay", "nelson", "peter", "hill", "eric", "kai"];
+const months=new Map();
+const today=new Date();
+let key=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
+let editing=true,busy=false;
+$('month').value=key;
+const totalDays=k=>{const [y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
+function record(monthKey=key){
+ if(months.has(monthKey))return months.get(monthKey);
+ let s;
+ try{s=JSON.parse(localStorage.getItem('roster-eight-blank-v1.'+monthKey))}catch{}
+ const days=totalDays(monthKey);
+ if(!s || !Array.isArray(s.leave) || s.leave.length!==names.length || !s.leave.every(r=>Array.isArray(r)&&r.length===days&&r.every(v=>v===0||v===1))){
+  s={leave:names.map(()=>Array(days).fill(0)),grid:null};
+ }
+ if(!Array.isArray(s.pair)||s.pair.length!==2||s.pair[0]===s.pair[1]||!s.pair.every(i=>Number.isInteger(i)&&i>=0&&i<names.length))s.pair=null;
+ if(!Array.isArray(s.grid)||!s.grid.every(Array.isArray)||!valid(s.grid,s.leave,s.pair))s.grid=null;
+ if(!Array.isArray(s.overrides)||s.overrides.length!==names.length)s.overrides=names.map(()=>null);
+ s.overrides=s.overrides.map(v=>v && [1,2].includes(v.shift) && Number.isInteger(v.run) && Number.isInteger(v.rest) &&
+   ((v.run>=1 && v.run<=6 && v.rest===0)||(v.run===0 && v.rest>=1 && v.rest<=31))?v:null);
+ months.set(monthKey,s);return s;
+}
+let carry=[],autoCarry=[];
+function previousKey(k){
+ const [year,month]=k.split('-').map(Number);
+ return month===1?(year-1)+'-12':year+'-'+String(month-1).padStart(2,'0');
+}
+function tail(row){
+ let end=row.length-1;
+ while(end>=0 && !row[end])end--;
+ if(end<0)return null;
+ const rest=row.length-1-end;
+ let start=end;
+ while(start>=0 && row[start])start--;
+ return {shift:row[end],rest,run:rest?0:end-start};
+}
+function refreshCarry(){
+ const prior=record(previousKey(key)),s=record();
+ autoCarry=prior.grid?prior.grid.map(tail):names.map(()=>null);
+ carry=s.overrides.map((v,p)=>v||autoCarry[p]);
+ if(s.grid && !valid(s.grid,s.leave,s.pair,carry)){
+   s.grid=null;persist();return true;
+ }
+ return false;
+}
+function carryText(v){
+ if(!v)return '無紀錄';
+ const shift=v.shift===1?'日':'夜';
+ return v.rest?shift+'班後休 '+v.rest+' 天':shift+'班，連上 '+v.run+' 天';
+}
+$('history').onclick=()=>{
+ const previous=previousKey(key);
+ $('historyTitle').textContent=previous+' 月底紀錄';
+ $('historyNote').textContent=record(previous).grid?'已自動帶入上月班表，可逐人修正。':'尚無上月班表，可填已知人員的紀錄。';
+ const body=$('historyTable').tBodies[0];
+ body.replaceChildren();
+ names.forEach((name,p)=>{
+  const row=body.insertRow(),saved=record().overrides[p];
+  row.insertCell().textContent=name;
+  const mode=document.createElement('select'),n=document.createElement('input');
+  mode.setAttribute('aria-label',name+' 月底狀態');n.setAttribute('aria-label',name+' 天數');
+  mode.add(new Option('自動（'+carryText(autoCarry[p])+'）','auto'));
+  ['日班連上','夜班連上','日班後已休','夜班後已休'].forEach((label,i)=>mode.add(new Option(label,String(i+1))));
+  mode.value=saved?String(saved.shift+(saved.rest?2:0)):'auto';
+  n.type='number';n.min=1;n.step=1;n.required=true;
+  const update=()=>{n.disabled=mode.value==='auto';n.max=Number(mode.value)>2?totalDays(previous):6;
+    if(n.disabled)n.value='';else if(!n.value)n.value=1;};
+  n.value=saved?(saved.run||saved.rest):'';mode.onchange=update;update();
+  row.insertCell().append(mode);row.insertCell().append(n);
+ });
+ $('historyDialog').showModal();
+};
+$('cancelHistory').onclick=()=>$('historyDialog').close();
+$('historyForm').onsubmit=event=>{
+ event.preventDefault();
+ record().overrides=Array.from($('historyTable').tBodies[0].rows,row=>{
+  const mode=row.querySelector('select').value,n=Number(row.querySelector('input').value);
+  if(mode==='auto')return null;
+  const isRest=Number(mode)>2;
+  return {shift:isRest?Number(mode)-2:Number(mode),rest:isRest?n:0,run:isRest?0:n};
+ });
+ const stale=refreshCarry();persist();$('historyDialog').close();render();
+ message(stale?'上月底紀錄已更新，請按「自動排班」重新排班。':summary());
+};
+function persist(){try{localStorage.setItem('roster-eight-blank-v1.'+key,JSON.stringify(record()))}catch{}}
+function message(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
+function render(){
+ const {grid,leave}=record(),days=totalDays(key),[year,month]=key.split('-').map(Number);
+ $('gridTitle').textContent=year+' 年 '+month+' 月';
+ const known=carry.filter(Boolean).length;
+ $('history').textContent='上月底紀錄（'+(known?known+'／'+names.length+' 人':'未填')+'）';
+ $('roster').classList.toggle('editing',editing);$('paint').setAttribute('aria-pressed',editing);$('paint').textContent=editing?'完成畫假':'編輯畫假';
+ $('rerun').hidden=!grid;
+ for(const id of ['run','rerun','paint','month','history'])$(id).disabled=busy;
+ $('restLegend').textContent=grid?'排休':'未排班';
+ $('stats').closest('section').hidden=!grid;
+ $('csv').disabled=busy;
+ let row='<thead><tr><th>人員</th>';
+ for(let d=0;d<days;d++){let w=new Date(year,month-1,d+1).getDay();row+='<th class="'+([0,6].includes(w)?'weekend':'')+'">'+(d+1)+'<small>'+'日一二三四五六'[w]+'</small></th>'}
+ row+='</tr></thead><tbody>';
+ names.forEach((name,p)=>{
+  row+='<tr><th scope="row">'+name+'</th>';
+  for(let d=0;d<days;d++){const v=grid?.[p][d]||0,off=leave[p][d],t=off?'假':['','日','夜'][v];
+   row+='<td class="'+(off?'lv':'s'+v)+'">'+(editing?'<button data-p="'+p+'" data-d="'+d+'" aria-pressed="'+!!off+'" aria-label="'+name+' '+(d+1)+' 日畫假">'+t+'</button>':t)+'</td>'}
+  row+='</tr>';
+ });
+ row+='</tbody>';
+ if(grid){row+='<tfoot>';for(const v of [1,2])row+='<tr><th>'+['','日班','夜班'][v]+'人數</th>'+grid[0].map((_,d)=>'<td>'+grid.filter(r=>r[d]===v).length+'</td>').join('')+'</tr>';row+='</tfoot>'}
+ $('roster').innerHTML=row;
+ const hdr=['人員','日班','夜班','出勤天數','最長連上','連上六天次數','只上一天次數','只休一天次數','換班次數','隔天換班','休一天換班','假前夜班'];
+ $('stats').innerHTML='<thead><tr>'+hdr.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+(grid?names.map((name,p)=>{
+  const v=counts(grid[p],leave[p],carry[p]),values=[v.day,v.night,v.total,v.longest,v.sixDayRuns,v.singleDays,v.singleRestDays,v.switches,v.direct,v.oneRest,v.eve],total=days/2;
+  const flag=[Math.abs(v.day-v.night)>1,Math.abs(v.day-v.night)>1,v.total<Math.floor(total)||v.total>Math.ceil(total),v.longest>6,v.sixDayRuns>0,v.singleDays>0,v.singleRestDays>0,v.switches>1,v.direct>0,v.oneRest>0,v.eve>0];
+  return '<tr><th>'+name+'</th>'+values.map((n,i)=>'<td class="'+(flag[i]?'flag':'')+'">'+n+'</td>').join('')+'</tr>';
+ }).join(''):'<tr><td colspan="12">排班後顯示個人統計</td></tr>')+'</tbody>';
+}
+function summary(){
+ const {grid,leave}=record();
+ if(!grid)return editing?'點選姓名與日期交叉的格子即可畫假，再點一次可取消。畫好後按「自動排班」。':'可按「編輯畫假」繼續標記，或按「自動排班」產生班表。';
+ const v=grid.map((r,p)=>counts(r,leave[p],carry[p])),num=Math.max(...v.map(x=>x.switches)),e=v.reduce((a,x)=>a+x.eve,0);
+ return '每日人力已排滿。每人出勤 '+Math.min(...v.map(x=>x.total))+'～'+Math.max(...v.map(x=>x.total))+' 天，最多換班 '+num+' 次，畫假前上夜班共 '+e+' 次。';
+}
+const pairDialog=$('pairDialog');
+const firstPerson=$('firstPerson'),secondPerson=$('secondPerson');
+for(const select of [firstPerson,secondPerson]){
+ select.add(new Option('請選擇',''));
+ names.forEach((name,i)=>select.add(new Option(name,String(i))));
+}
+function updateChoices(){
+ for(const [select,other] of [[firstPerson,secondPerson],[secondPerson,firstPerson]]){
+  for(const option of select.options)option.disabled=option.value!=='' && option.value===other.value;
+ }
+}
+firstPerson.onchange=secondPerson.onchange=updateChoices;
+let typed='';
+document.addEventListener('keydown',event=>{
+ if(busy || $('historyDialog').open || pairDialog.open || event.isComposing || event.ctrlKey || event.metaKey || event.altKey ||
+    event.target.closest?.('input,textarea,select,[contenteditable="true"]')){typed='';return;}
+ if(event.key==='Shift')return;
+ typed=event.key.length===1?(typed+event.key.toLowerCase()).slice(-4):'';
+ if(typed!=='hill')return;
+ typed='';
+ const pair=record().pair;
+ $('pairTitle').textContent=key+' 同班限制';
+ firstPerson.value=pair?String(pair[0]):'';
+ secondPerson.value=pair?String(pair[1]):'';
+ $('clearPair').disabled=!pair;
+ updateChoices();
+ pairDialog.showModal();
+});
+window.addEventListener('blur',()=>{typed=''});
+function applyPair(pair){
+ const s=record();
+ s.pair=pair;
+ const needsSchedule=s.grid && !valid(s.grid,s.leave,pair,carry);
+ if(needsSchedule)s.grid=null;
+ persist();
+ pairDialog.close();
+ render();
+ message(needsSchedule?'請按「自動排班」產生更新後的班表。':summary());
+}
+$('pairForm').onsubmit=event=>{
+ event.preventDefault();
+ if(firstPerson.value!=='' && secondPerson.value!=='' && firstPerson.value!==secondPerson.value)
+  applyPair([Number(firstPerson.value),Number(secondPerson.value)]);
+};
+$('clearPair').onclick=()=>applyPair(null);
+$('closePair').onclick=()=>pairDialog.close();
+$('month').onchange=()=>{const m=$('month').value;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||m<'1900-01'){ $('month').value=key;return }key=m;const stale=refreshCarry();editing=!record().grid;render();message(stale?'上月班表已更新，請按「自動排班」重新排班。':summary())};
+$('paint').onclick=()=>{editing=!editing;render();message(editing?'點選人員與日期交叉的格子來標記或取消畫假。':summary())};
+$('roster').onclick=e=>{
+ const b=e.target.closest('button[data-p]');if(!b||!editing||busy)return;
+ const p=Number(b.dataset.p),d=Number(b.dataset.d),s=record();s.leave[p][d]=1-s.leave[p][d];s.grid=null;persist();render();message('畫假已更新。完成後按「自動排班」。');
+ const next=$('roster').querySelector('button[data-p="'+p+'"][data-d="'+d+'"]');if(next)next.focus({preventScroll:true});
+};
+$('run').onclick=()=>generateSchedule(false);
+$('rerun').onclick=()=>generateSchedule(true);
+function generateSchedule(reroll){
+ if(busy || (reroll && !record().grid))return;
+ busy=true;editing=false;render();message(reroll?'正在用相同設定重排另一份班表…':'正在依畫假與班別偏好試排…');
+ const source=[counts,canStart,valid,schedule].map(fn=>fn.toString()).join('\n')+'\nonmessage=e=>{try{postMessage({grid:schedule(e.data.leave,e.data.grid,e.data.pair,e.data.carry,e.data.reroll)})}catch(err){postMessage({error:err.message})}}';
+ const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));let worker;
+ const finish=(data)=>{worker?.terminate();URL.revokeObjectURL(url);busy=false;const s=record();if(data.grid&&valid(data.grid,s.leave,s.pair,carry)){s.grid=data.grid;persist();render();message((reroll?'已重新排班。':'')+summary())}else{render();message(data.error||'未取得通過檢查的班表，請再試一次。',true)}};
+ try{worker=new Worker(url);worker.onmessage=e=>finish(e.data);worker.onerror=()=>finish({error:'瀏覽器無法啟動排班計算，請用 Chrome、Edge 或 Firefox 開啟此檔。'});worker.postMessage({...record(),carry,reroll})}catch{finish({error:'瀏覽器無法啟動排班計算，請用 Chrome、Edge 或 Firefox 開啟此檔。'})}
+};
+$('csv').onclick=()=>{
+ const {grid,leave}=record();
+ const rows=[['人員',...leave[0].map((_,d)=>key+'-'+String(d+1).padStart(2,'0'))]];
+ if(grid)rows[0].push('日班','夜班','出勤','最長連上','連上六天次數','只上一天次數','只休一天次數','換班次數','隔天換班','休一天換班','假前夜班');
+ names.forEach((name,p)=>{
+  const row=[name,...leave[p].map((off,d)=>off?'假':['','日','夜'][grid?.[p][d]||0])];
+  if(grid){const s=counts(grid[p],leave[p],carry[p]);row.push(s.day,s.night,s.total,s.longest,s.sixDayRuns,s.singleDays,s.singleRestDays,s.switches,s.direct,s.oneRest,s.eve)}
+  rows.push(row);
+ });
+ const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=key+(grid?'值班表':'畫假表')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+const staleOnOpen=refreshCarry();editing=!record().grid;render();message(staleOnOpen?'上月班表已更新，請按「自動排班」重新排班。':summary());
+</script></html>
