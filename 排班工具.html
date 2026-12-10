@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>值班排班表</title>
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>排班工具</title>
 <style>
 :root{--ink:#193b41;--muted:#50686b;--accent:#086c60;--line:#d9e3df;--day:#d7eee2;--night:#e0e6f5;--leave:#ffd0a2}*{box-sizing:border-box}body{margin:0;background:#f5f7f4;color:var(--ink);font:15px/1.5 "DM Sans","Microsoft JhengHei",system-ui,sans-serif}main{max-width:1540px;margin:auto;padding:34px clamp(16px,3vw,50px) 54px}header,.bar,.title,.actions,.legend,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.title,.bar{justify-content:space-between}h1{font-size:clamp(26px,3vw,38px);line-height:1.2;margin:0;letter-spacing:.02em}h2{font-size:20px;margin:0}p{margin:6px 0;color:var(--muted)}button,input{font:inherit;color:inherit}button,input[type=month]{border:1px solid #abbfb8;border-radius:7px;background:white;padding:8px 13px;font-weight:600}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #1c8d7f;outline-offset:2px}button:disabled{opacity:.55;cursor:default}.mainbtn,button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}.bar{margin:26px 0 12px;padding:16px 0;border-block:1px solid var(--line)}.status{min-height:26px;margin:0 0 12px}.status.error{color:#9a3625}.panel{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 0 22px}.title{padding:17px 20px}.legend{font-size:13px;gap:12px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--c);border:1px solid #0001}.scroll{overflow:auto}table{width:100%;border-collapse:separate;border-spacing:0;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}.roster{min-width:1030px;table-layout:fixed}.roster th:first-child{width:86px}th,td{padding:7px;border-block-start:1px solid var(--line)}thead th{background:#edf3ef;font-weight:600}thead small{display:block;font-size:10px;color:var(--muted);font-weight:400}.roster td{padding:0;height:40px;border-left:1px solid #e7eeea}.roster tbody th,.roster tfoot th,.roster thead th:first-child{position:sticky;left:0;background:#f5f8f5;z-index:1;font-size:14px}.weekend{background:#deebe4}.s1{background:var(--day);color:#21543d}.s2{background:var(--night);color:#394e7a}.lv{background:var(--leave);color:#764215}.roster td button{width:100%;height:39px;border:0;border-radius:0;background:transparent;padding:0}.roster td button:hover{box-shadow:inset 0 0 0 2px var(--accent)}.editing td button:empty:hover:after{content:"＋";opacity:.55}tfoot{font-size:12px;color:var(--muted)}tfoot th,tfoot td{background:#f7f9f6}.stats{min-width:680px}.stats thead th{font-size:13px}.stats tbody th{font-size:14px}.flag{background:#ffebc9;color:#774d14}.foot{padding:10px 20px;font-size:13px;border-block-start:1px solid var(--line);margin:0}.swing{font-weight:650}.actions{gap:8px}@media(max-width:650px){main{padding-top:22px}.bar{align-items:flex-start}.title{padding:14px}.controls,.actions{gap:6px}button,input[type=month]{font-size:14px;padding:7px 10px}}
 dialog{width:min(405px,90vw);border:1px solid var(--line);border-radius:12px;padding:24px;color:var(--ink)}dialog::backdrop{background:#17353b66}dialog label{display:grid;gap:4px;margin:14px 0}dialog select{padding:8px;font:inherit;border:1px solid #abbfb8;border-radius:6px}dialog .actions{margin-top:18px}
@@ -11,8 +11,8 @@ dialog{width:min(405px,90vw);border:1px solid var(--line);border-radius:12px;pad
 #historyTable input:disabled{background:#edf2f4;color:#485e66;opacity:1}
 #historyTable select:focus-visible,#historyTable input:focus-visible{outline:3px solid #007263;outline-offset:1px}
 #historyTable select{width:100%;min-width:110px}#historyTable input{width:4em;padding:6px}#historyTable td{padding:4px}
-</style><main><header><div><h1>值班排班表</h1><p>8 位同仁 · 每天日班 2 人、夜班 2 人</p></div><button id="csv">匯出 CSV</button></header>
-<section class="bar"><div class="controls"><label for="month">排班月份</label><input type="month" id="month" min="1900-01" max="9999-12"></div><div class="actions"><button id="history">上月底紀錄</button><button id="paint" aria-pressed="false">編輯畫假</button><button id="run" class="mainbtn">自動排班</button><button id="rerun" hidden>重排一次</button></div></section>
+</style><main><header><div><h1>排班工具</h1><p>8 位同仁 · 每天日班 2 人、夜班 2 人</p></div><button id="csv">匯出 CSV</button></header>
+<section class="bar"><div class="controls"><label for="month">排班月份</label><input type="month" id="month" min="1900-01" max="9999-12"></div><div class="actions"><button id="restore" hidden>載入上次紀錄</button><button id="history">上月底紀錄</button><button id="paint" aria-pressed="false">編輯畫假</button><button id="run" class="mainbtn">自動排班</button><button id="rerun" hidden>重排一次</button></div></section>
 <p id="status" class="status" role="status"></p>
 <section class="panel"><div class="title"><h2 id="gridTitle"></h2><div class="legend"><span style="--c:var(--day)">日班</span><span style="--c:var(--night)">夜班</span><span style="--c:var(--leave)">畫假</span><span style="--c:white" id="restLegend">未排班</span></div></div><div class="scroll"><table class="roster" id="roster" aria-labelledby="gridTitle"></table></div></section>
 <section class="panel"><div class="title"><h2>個人班數與換班</h2></div><div class="scroll"><table id="stats" class="stats" aria-label="個人班數與換班"></table></div><p class="foot">換班次數包含上月最後一班接到本月的換班。「隔天換班」指連續兩天上不同班別。換日夜班時盡量休滿兩天。連班含上月底已知的連續出勤天數；「只上一天」指一段出勤只有一天。「只休一天」指兩次出勤之間只有一天休假，包含畫假。</p></section></main>
@@ -180,13 +180,14 @@ function schedule(leave,seed,pair=null,carry=[],reroll=false) {
 const $=id=>document.getElementById(id);
 const names=["ike", "wilson", "jay", "nelson", "peter", "hill", "eric", "kai"];
 const months=new Map();
+const savedMonths=new Map();
 const today=new Date();
 let key=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
 let editing=true,busy=false;
 $('month').value=key;
 const totalDays=k=>{const [y,m]=k.split('-').map(Number);return new Date(y,m,0).getDate()};
-function record(monthKey=key){
- if(months.has(monthKey))return months.get(monthKey);
+function savedRecord(monthKey){
+ if(savedMonths.has(monthKey))return savedMonths.get(monthKey);
  let s;
  try{s=JSON.parse(localStorage.getItem('roster-eight-blank-v1.'+monthKey))}catch{}
  const days=totalDays(monthKey);
@@ -198,7 +199,15 @@ function record(monthKey=key){
  if(!Array.isArray(s.overrides)||s.overrides.length!==names.length)s.overrides=names.map(()=>null);
  s.overrides=s.overrides.map(v=>v && [1,2].includes(v.shift) && Number.isInteger(v.run) && Number.isInteger(v.rest) &&
    ((v.run>=1 && v.run<=6 && v.rest===0)||(v.run===0 && v.rest>=1 && v.rest<=31))?v:null);
- months.set(monthKey,s);return s;
+ savedMonths.set(monthKey,s);return s;
+}
+function record(){
+ if(!months.has(key)){
+  const saved=savedRecord(key);
+  months.set(key,{pair:saved.pair,overrides:saved.overrides,grid:null,
+   leave:names.map(()=>Array(totalDays(key)).fill(0))});
+ }
+ return months.get(key);
 }
 let carry=[],autoCarry=[];
 function previousKey(k){
@@ -215,7 +224,7 @@ function tail(row){
  return {shift:row[end],rest,run:rest?0:end-start};
 }
 function refreshCarry(){
- const prior=record(previousKey(key)),s=record();
+ const prior=savedRecord(previousKey(key)),s=record();
  autoCarry=prior.grid?prior.grid.map(tail):names.map(()=>null);
  carry=s.overrides.map((v,p)=>v||autoCarry[p]);
  if(s.grid && !valid(s.grid,s.leave,s.pair,carry)){
@@ -231,7 +240,7 @@ function carryText(v){
 $('history').onclick=()=>{
  const previous=previousKey(key);
  $('historyTitle').textContent=previous+' 月底紀錄';
- $('historyNote').textContent=record(previous).grid?'已自動帶入上月班表，可逐人修正。':'尚無上月班表，可填已知人員的紀錄。';
+ $('historyNote').textContent=savedRecord(previous).grid?'已自動帶入上月班表，可逐人修正。':'尚無上月班表，可填已知人員的紀錄。';
  const body=$('historyTable').tBodies[0];
  body.replaceChildren();
  names.forEach((name,p)=>{
@@ -262,7 +271,7 @@ $('historyForm').onsubmit=event=>{
  const stale=refreshCarry();persist();$('historyDialog').close();render();
  message(stale?'上月底紀錄已更新，請按「自動排班」重新排班。':summary());
 };
-function persist(){try{localStorage.setItem('roster-eight-blank-v1.'+key,JSON.stringify(record()))}catch{}}
+function persist(){savedMonths.set(key,record());try{localStorage.setItem('roster-eight-blank-v1.'+key,JSON.stringify(record()))}catch{}}
 function message(text,error=false){$('status').textContent=text;$('status').classList.toggle('error',error)}
 function render(){
  const {grid,leave}=record(),days=totalDays(key),[year,month]=key.split('-').map(Number);
@@ -271,7 +280,9 @@ function render(){
  $('history').textContent='上月底紀錄（'+(known?known+'／'+names.length+' 人':'未填')+'）';
  $('roster').classList.toggle('editing',editing);$('paint').setAttribute('aria-pressed',editing);$('paint').textContent=editing?'完成畫假':'編輯畫假';
  $('rerun').hidden=!grid;
- for(const id of ['run','rerun','paint','month','history'])$(id).disabled=busy;
+ const saved=savedRecord(key);
+ $('restore').hidden=saved===record() || !(saved.grid || saved.leave.some(row=>row.includes(1)));
+ for(const id of ['run','rerun','paint','month','history','restore'])$(id).disabled=busy;
  $('restLegend').textContent=grid?'排休':'未排班';
  $('stats').closest('section').hidden=!grid;
  $('csv').disabled=busy;
@@ -346,6 +357,12 @@ $('pairForm').onsubmit=event=>{
 };
 $('clearPair').onclick=()=>applyPair(null);
 $('closePair').onclick=()=>pairDialog.close();
+$('restore').onclick=()=>{
+ months.set(key,savedRecord(key));
+ const stale=refreshCarry();
+ editing=!record().grid;
+ render();message(stale?'已載入畫假。上月班表已變更，請重新排班。':summary());
+};
 $('month').onchange=()=>{const m=$('month').value;if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(m)||m<'1900-01'){ $('month').value=key;return }key=m;const stale=refreshCarry();editing=!record().grid;render();message(stale?'上月班表已更新，請按「自動排班」重新排班。':summary())};
 $('paint').onclick=()=>{editing=!editing;render();message(editing?'點選人員與日期交叉的格子來標記或取消畫假。':summary())};
 $('roster').onclick=e=>{
